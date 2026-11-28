@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MileTrack IRS — Tax Mileage Tracker</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & print styles */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tab-transition {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(1.4); opacity: 0; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+    .gps-pulse::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #ef4444;
+      animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    /* Clean IRS Audit-Ready Print / PDF Layout */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11px !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-report {
+        display: block !important;
+      }
+      table {
+        page-break-inside: auto;
+        border-collapse: collapse;
+        width: 100%;
+      }
+      tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+      thead {
+        display: table-header-group;
+      }
+      @page {
+        margin: 0.5in;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-24 md:pb-10 transition-colors duration-200">
+
+  <!-- ==================== APP SHELL (HIDDEN ON PRINT) ==================== -->
+  <div class="no-print">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">MileTrack <span class="text-indigo-600 dark:text-indigo-400">IRS</span></h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">2026 Split-Year Tax Mileage Log</p>
+          </div>
+        </div>
+
+        <!-- Desktop Navigation Tabs -->
+        <nav class="hidden md:flex items-center bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+          <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium tab-transition">Dashboard</button>
+          <button onclick="switchTab('log')" data-tab="log" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium tab-transition">Log Trip</button>
+          <button onclick="switchTab('trips')" data-tab="trips" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium tab-transition">Trips</button>
+          <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium tab-transition">Vehicles &amp; Settings</button>
+        </nav>
+
+        <!-- Quick Actions -->
+        <div class="flex items-center gap-2">
+          <button onclick="exportCSV()" title="Export CSV" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            CSV
+          </button>
+          <button onclick="printTaxReport()" title="Print / Save PDF Report" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            PDF Report
+          </button>
+          <button onclick="toggleTheme()" id="theme-toggle-btn" aria-label="Toggle Dark Mode" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition">
+            <!-- Sun Icon (shown in dark mode) -->
+            <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <!-- Moon Icon (shown in light mode) -->
+            <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <section id="view-dashboard" class="tab-view space-y-6">
+        <!-- Filters Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Tax Deduction Summary</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">IRS standard mileage calculations &amp; audit-ready breakdown</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="dash-year-filter" onchange="renderDashboard()" class="px-3 py-2 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+              <option value="2026" selected>Tax Year 2026</option>
+              <option value="2027">Tax Year 2027 (Est.)</option>
+              <option value="2025">Tax Year 2025</option>
+              <option value="all">All Time</option>
+            </select>
+            <select id="dash-vehicle-filter" onchange="renderDashboard()" class="px-3 py-2 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+              <option value="all">All Vehicles</option>
+            </select>
+            <button onclick="switchTab('log')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/20 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Log Trip
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Est. Tax Deduction</span>
+              <span class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </span>
+            </div>
+            <p id="kpi-deduction" class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">$0.00</p>
+            <p id="kpi-deduction-sub" class="mt-1 text-xs text-slate-500 dark:text-slate-400">Business, Medical &amp; Charity</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Business Miles</span>
+              <span class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              </span>
+            </div>
+            <p id="kpi-business-miles" class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">0.0</p>
+            <p id="kpi-total-miles-sub" class="mt-1 text-xs text-slate-500 dark:text-slate-400">of 0.0 total logged miles</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Business Use %</span>
+              <span class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+              </span>
+            </div>
+            <p id="kpi-business-pct" class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">0%</p>
+            <p id="kpi-business-pct-sub" class="mt-1 text-xs text-slate-500 dark:text-slate-400">Based on logged trips</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Trips</span>
+              <span class="p-2 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+              </span>
+            </div>
+            <p id="kpi-trips" class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">0</p>
+            <p id="kpi-trips-sub" class="mt-1 text-xs text-slate-500 dark:text-slate-400">IRS audit-ready entries</p>
+          </div>
+        </div>
+
+        <!-- 2026 Split-Year Breakdown Card -->
+        <div id="split-year-card" class="bg-gradient-to-br from-indigo-50 via-white to-slate-50 dark:from-indigo-950/40 dark:via-slate-900 dark:to-slate-900 p-5 sm:p-6 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-600 text-white">2026 Split-Year</span>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">IRS Mid-Year Rate Adjustment Breakdown</h3>
+            </div>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Auto-calculated by trip date</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- H1 Box -->
+            <div class="bg-white/90 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">H1 • Jan 1 – Jun 30, 2026</span>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Business: 72.5¢/mi • Medical: 20.5¢ • Charity: 14¢</p>
+                </div>
+                <span id="h1-deduction" class="text-lg font-extrabold text-slate-900 dark:text-white">$0.00</span>
+              </div>
+              <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div id="h1-bar" class="bg-indigo-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <div class="mt-2 flex justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span id="h1-miles">0.0 deductible miles</span>
+                <span id="h1-trips">0 trips</span>
+              </div>
+            </div>
+
+            <!-- H2 Box -->
+            <div class="bg-white/90 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">H2 • Jul 1 – Dec 31, 2026</span>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Business: 76.0¢/mi • Medical: 23.5¢ • Charity: 14¢</p>
+                </div>
+                <span id="h2-deduction" class="text-lg font-extrabold text-slate-900 dark:text-white">$0.00</span>
+              </div>
+              <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div id="h2-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <div class="mt-2 flex justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span id="h2-miles">0.0 deductible miles</span>
+                <span id="h2-trips">0 trips</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Bar Chart + Recent Trips -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Monthly Chart -->
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-bold">Monthly Deductible Overview</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Estimated tax deduction ($) by month</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block"></span>H1</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span>H2</span>
+              </div>
+            </div>
+            <div id="monthly-chart-container" class="w-full overflow-x-auto">
+              <!-- Responsive SVG chart injected via JS -->
+            </div>
+          </div>
+
+          <!-- Recent Trips Card -->
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold">Recent Trips</h3>
+              <button onclick="switchTab('trips')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View All</button>
+            </div>
+            <div id="dash-recent-trips" class="space-y-3 flex-1">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: LOG TRIP ==================== -->
+      <section id="view-log" class="tab-view hidden max-w-3xl mx-auto space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 id="form-heading" class="text-xl sm:text-2xl font-bold tracking-tight">Log a Trip</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Record IRS audit-ready date, route, distance, and business purpose.</p>
+          </div>
+          <button id="cancel-edit-btn" onclick="resetTripForm()" class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Cancel Edit</button>
+        </div>
+
+        <!-- Live GPS Tracker Widget -->
+        <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div id="gps-indicator" class="relative w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold">Live GPS Trip Tracker</h3>
+                <p id="gps-status-text" class="text-xs text-slate-500 dark:text-slate-400">Measure distance automatically using device GPS</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div id="gps-live-stats" class="hidden text-right">
+                <p id="gps-miles-display" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 leading-none">0.00 mi</p>
+                <p id="gps-timer-display" class="text-[11px] text-slate-500 font-mono mt-0.5">00:00</p>
+              </div>
+              <button type="button" id="gps-toggle-btn" onclick="toggleGPSTracking()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white transition whitespace-nowrap">
+                Start GPS Trip
+              </button>
+            </div>
+          </div>
+          <div id="gps-error-box" class="hidden mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300"></div>
+        </div>
+
+        <!-- Quick Preset Routes -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Quick Preset Routes</span>
+            <button type="button" onclick="switchTab('settings')" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">Customize</button>
+          </div>
+          <div id="preset-chips-container" class="flex flex-wrap gap-2">
+            <!-- Preset chips rendered via JS -->
+          </div>
+        </div>
+
+        <!-- Trip Entry Form -->
+        <form id="trip-form" onsubmit="handleTripSubmit(event)" class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+          <input type="hidden" id="trip-id" value="" />
+
+          <!-- Row 1: Date, Vehicle, Category -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="trip-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Trip Date *</label>
+              <input type="date" id="trip-date" required oninput="updateLiveRatePreview()" class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label for="trip-vehicle" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Vehicle *</label>
+              <select id="trip-vehicle" required onchange="autoFillStartOdometer()" class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                <!-- Vehicles populated via JS -->
+              </select>
+            </div>
+            <div>
+              <label for="trip-category" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Category *</label>
+              <select id="trip-category" required onchange="updateLiveRatePreview()" class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+                <option value="Business">Business</option>
+                <option value="Medical/Moving">Medical / Moving</option>
+                <option value="Charity">Charity</option>
+                <option value="Personal">Personal (Non-Deductible)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 2: Start & Destination -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="trip-from" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Start Location *</label>
+              <input type="text" id="trip-from" required placeholder="e.g., Home Office" class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label for="trip-to" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Destination *</label>
+              <input type="text" id="trip-to" required placeholder="e.g., Client HQ / Office Depot" class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+          </div>
+
+          <!-- Distance Mode Toggle -->
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Distance Entry Mode</span>
+              <div class="inline-flex bg-slate-200/80 dark:bg-slate-900 p-1 rounded-xl">
+                <button type="button" id="mode-btn-direct" onclick="setDistanceMode('direct')" class="px-3 py-1 rounded-lg text-xs font-semibold transition">Direct Miles</button>
+                <button type="button" id="mode-btn-odometer" onclick="setDistanceMode('odometer')" class="px-3 py-1 rounded-lg text-xs font-semibold transition">Odometer Reading</button>
+              </div>
+            </div>
+
+            <!-- Direct Miles Mode -->
+            <div id="distance-direct-panel" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div>
+                <label for="trip-miles" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">One-Way / Total Miles *</label>
+                <input type="number" id="trip-miles" step="0.1" min="0.1" placeholder="e.g., 14.5" oninput="updateLiveRatePreview()" class="w-full px-3 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div class="pt-2 sm:pt-5">
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 w-full">
+                  <input type="checkbox" id="trip-roundtrip" onchange="updateLiveRatePreview()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+                  <span class="text-sm font-medium">Round Trip (×2 miles)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Odometer Mode -->
+            <div id="distance-odometer-panel" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <div>
+                <label for="trip-start-odo" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Start Odometer *</label>
+                <input type="number" id="trip-start-odo" step="0.1" min="0" placeholder="45200.0" oninput="updateLiveRatePreview()" class="w-full px-3 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div>
+                <label for="trip-end-odo" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">End Odometer *</label>
+                <input type="number" id="trip-end-odo" step="0.1" min="0" placeholder="45224.5" oninput="updateLiveRatePreview()" class="w-full px-3 py-2.5 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-900 text-center">
+                <span class="block text-[11px] text-indigo-600 dark:text-indigo-400 font-medium">Computed Distance</span>
+                <span id="odo-computed-miles" class="text-base font-bold text-indigo-700 dark:text-indigo-300">0.0 mi</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Business Purpose -->
+          <div>
+            <label for="trip-purpose" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Business Purpose / Notes *</label>
+            <input type="text" id="trip-purpose" required placeholder="e.g., Q3 client consultation, picking up printer supplies" class="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+
+          <!-- Live IRS Deduction Preview -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Estimated IRS Deduction</span>
+                <span id="preview-rate-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">2026 H2 • 76.0¢/mi</span>
+              </div>
+              <p id="preview-calc-text" class="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">0.0 miles × $0.760/mi</p>
+            </div>
+            <div id="preview-deduction-amount" class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">$0.00</div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="flex justify-end gap-3 pt-1">
+            <button type="button" onclick="resetTripForm()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">Clear</button>
+            <button type="submit" id="trip-submit-btn" class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/30 transition">Save Trip</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== TAB 3: TRIP LOG ==================== -->
+      <section id="view-trips" class="tab-view hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Trip Log</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Search, filter, edit, or export your IRS mileage records.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="loadSampleTrips()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">Load Sample Trips</button>
+            <button onclick="confirmClearAllTrips()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-900 transition">Clear All</button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="lg:col-span-2 relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="filter-search" oninput="renderTripLog()" placeholder="Search route, purpose, or date..." class="w-full pl-9 pr-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <select id="filter-category" onchange="renderTripLog()" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="all">All Categories</option>
+            <option value="Business">Business</option>
+            <option value="Medical/Moving">Medical / Moving</option>
+            <option value="Charity">Charity</option>
+            <option value="Personal">Personal</option>
+          </select>
+          <select id="filter-period" onchange="renderTripLog()" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="all">All Periods</option>
+            <option value="2026-H1">2026 H1 (Jan–Jun)</option>
+            <option value="2026-H2">2026 H2 (Jul–Dec)</option>
+            <option value="Q1">Q1 (Jan–Mar)</option>
+            <option value="Q2">Q2 (Apr–Jun)</option>
+            <option value="Q3">Q3 (Jul–Sep)</option>
+            <option value="Q4">Q4 (Oct–Dec)</option>
+          </select>
+          <select id="filter-vehicle" onchange="renderTripLog()" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="all">All Vehicles</option>
+          </select>
+        </div>
+
+        <!-- Trip Log Table / Empty State -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div id="trips-table-container" class="overflow-x-auto">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: VEHICLES & SETTINGS ==================== -->
+      <section id="view-settings" class="tab-view hidden space-y-6">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Vehicles &amp; Tax Settings</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Manage annual odometer readings, 2027+ IRS rates, presets, and backups.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Vehicles Manager -->
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold">Vehicles &amp; Annual Odometers</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Required for IRS Schedule C total annual mileage reporting</p>
+              </div>
+            </div>
+
+            <div id="vehicles-list" class="space-y-3">
+              <!-- Populated via JS -->
+            </div>
+
+            <form id="vehicle-form" onsubmit="handleVehicleSubmit(event)" class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Add New Vehicle</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="text" id="veh-name" required placeholder="Nickname (e.g., Work SUV)" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input type="text" id="veh-model" required placeholder="Year / Make / Model" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input type="number" id="veh-start-odo" step="0.1" min="0" required placeholder="Start-of-Year Odometer" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input type="number" id="veh-curr-odo" step="0.1" min="0" required placeholder="Current Odometer" class="px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <button type="submit" class="w-full py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Add Vehicle</button>
+            </form>
+          </div>
+
+          <!-- Right Column: 2027 Rates + Presets + Backup -->
+          <div class="space-y-6">
+            <!-- Editable 2027+ IRS Rates -->
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-bold">2027+ IRS Mileage Rates (Editable)</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Placeholder defaults based on 2026 H2. Update once the IRS announces official 2027 rates.</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">Editable</span>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Business ($/mi)</label>
+                  <input type="number" id="rate-2027-biz" step="0.005" min="0" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Medical ($/mi)</label>
+                  <input type="number" id="rate-2027-med" step="0.005" min="0" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Charity ($/mi)</label>
+                  <input type="number" id="rate-2027-char" step="0.005" min="0" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <button onclick="save2027Rates()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white transition">Save 2027 Rates</button>
+            </div>
+
+            <!-- Quick Preset Routes Manager -->
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+              <h3 class="text-base font-bold">Quick Preset Routes</h3>
+              <div id="settings-presets-list" class="space-y-2"></div>
+              <form onsubmit="handleAddPreset(event)" class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <input type="text" id="preset-label" required placeholder="Chip Label (e.g., Post Office)" class="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+                <input type="number" id="preset-miles" step="0.1" min="0.1" required placeholder="Default Miles" class="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+                <input type="text" id="preset-from" required placeholder="From" class="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+                <input type="text" id="preset-to" required placeholder="To" class="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+                <input type="text" id="preset-purpose" required placeholder="Business Purpose" class="col-span-2 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+                <button type="submit" class="col-span-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition">+ Add Preset Route</button>
+              </form>
+            </div>
+
+            <!-- Export & Backup -->
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+              <h3 class="text-base font-bold">Exports &amp; Data Backup</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">All data is stored locally in your browser. Export regularly for tax filing and backups.</p>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="exportCSV()" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 transition">Export CSV (Excel/Sheets)</button>
+                <button onclick="printTaxReport()" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900 transition">Print / Save PDF Report</button>
+                <button onclick="exportJSON()" class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">Backup JSON</button>
+                <label class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition text-center cursor-pointer">
+                  Restore JSON
+                  <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex justify-around items-center">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+        Dashboard
+      </button>
+      <button onclick="switchTab('log')" data-tab="log" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Log Trip
+      </button>
+      <button onclick="switchTab('trips')" data-tab="trips" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        Trips
+      </button>
+      <button onclick="switchTab('settings')" data-tab="settings" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Settings
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== PRINT / PDF REPORT TEMPLATE ==================== -->
+  <div id="print-report" class="hidden p-4 bg-white text-slate-900">
+    <!-- Dynamically populated before window.print() -->
+  </div>
+
+  <!-- ==================== CUSTOM CONFIRMATION MODAL ==================== -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 max-w-sm w-full rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4">
+      <h3 id="modal-title" class="text-lg font-bold">Confirm Action</h3>
+      <p id="modal-message" class="text-sm text-slate-600 dark:text-slate-400">Are you sure?</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Cancel</button>
+        <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="no-print fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    /**
+     * MileTrack IRS — Core Application State & Engine
+     * All data persists in localStorage under 'miletrack_irs_v1'.
+     */
+    const STORAGE_KEY = 'miletrack_irs_v1';
+
+    const DEFAULT_STATE = {
+      theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      vehicles: [
+        {
+          id: 'veh-default',
+          name: 'Primary Vehicle',
+          model: '2024 Honda CR-V',
+          startYearOdometer: 24100,
+          currentOdometer: 24100
+        }
+      ],
+      trips: [],
+      presets: [
+        { id: 'pre-1', label: 'Supply Run', category: 'Business', from: 'Home Office', to: 'Office Supply Store', purpose: 'Purchase office & shipping supplies', defaultMiles: 8.4 },
+        { id: 'pre-2', label: 'Bank Deposit', category: 'Business', from: 'Home Office', to: 'Local Credit Union', purpose: 'Deposit business checks', defaultMiles: 5.2 },
+        { id: 'pre-3', label: 'Client Meeting', category: 'Business', from: 'Home Office', to: 'Downtown Client Office', purpose: 'On-site project review meeting', defaultMiles: 16.5 }
+      ],
+      rates2027: {
+        business: 0.760,
+        medical: 0.235,
+        charity: 0.140,
+        personal: 0
+      }
+    };
+
+    let state = loadState();
+    let currentDistanceMode = 'direct';
+    let gpsWatchId = null;
+    let gpsLastPos = null;
+    let gpsTotalMiles = 0;
+    let gpsStartTime = null;
+    let gpsTimerInterval = null;
+
+    // ==================== PERSISTENCE ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          rates2027: { ...DEFAULT_STATE.rates2027, ...(parsed.rates2027 || {}) }
+        };
+      } catch (err) {
+        console.error('Failed to load state:', err);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Error saving data to localStorage', 'error');
+      }
+    }
+
+    // ==================== IRS STANDARD MILEAGE RATE ENGINE ====================
+    /**
+     * Automatically calculates the applicable IRS mileage rate based on trip date and category.
+     * Supports 2025, 2026 Split-Year (H1 Jan-Jun & H2 Jul-Dec), and editable 2027+ rates.
+     */
+    function getRateInfo(dateStr, category) {
+      if (!dateStr) dateStr = getTodayISO();
+      const [yearStr, monthStr] = dateStr.split('-');
+      const year = parseInt(yearStr, 10);
+      const month = parseInt(monthStr, 10);
+
+      let rate = 0;
+      let period = `${year}`;
+      let badgeClass = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+
+      if (category === 'Personal') {
+        return { rate: 0, period, badgeText: 'Personal • $0.00', badgeClass };
+      }
+
+      if (year === 2026) {
+        if (month <= 6) {
+          period = '2026 H1';
+          badgeClass = 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300';
+          if (category === 'Business') rate = 0.725;
+          else if (category === 'Medical/Moving') rate = 0.205;
+          else if (category === 'Charity') rate = 0.140;
+        } else {
+          period = '2026 H2';
+          badgeClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300';
+          if (category === 'Business') rate = 0.760;
+          else if (category === 'Medical/Moving') rate = 0.235;
+          else if (category === 'Charity') rate = 0.140;
+        }
+      } else if (year <= 2025) {
+        period = '2025';
+        badgeClass = 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300';
+        if (category === 'Business') rate = 0.700;
+        else if (category === 'Medical/Moving') rate = 0.210;
+        else if (category === 'Charity') rate = 0.140;
+      } else {
+        period = `${year} Est.`;
+        badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
+        if (category === 'Business') rate = Number(state.rates2027.business) || 0.760;
+        else if (category === 'Medical/Moving') rate = Number(state.rates2027.medical) || 0.235;
+        else if (category === 'Charity') rate = Number(state.rates2027.charity) || 0.140;
+      }
+
+      const cents = (rate * 100).toFixed(1).replace(/\.0$/, '');
+      return {
+        rate,
+        period,
+        badgeText: `${period} • ${cents}¢/mi`,
+        badgeClass
+      };
+    }
+
+    function computeTripDeduction(trip) {
+      const info = getRateInfo(trip.date, trip.category);
+      return {
+        ...info,
+        deduction: Number(trip.miles) * info.rate
+      };
+    }
+
+    // ==================== UTILITIES ====================
+    function getTodayISO() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset();
+      const local = new Date(d.getTime() - offset * 60000);
+      return local.toISOString().split('T')[0];
+    }
+
+    function formatCurrency(val) {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+    }
+
+    function formatMiles(val) {
+      return Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function getVehicleName(id) {
+      const v = state.vehicles.find(x => x.id === id);
+      return v ? v.name : 'Unknown Vehicle';
+    }
+
+    // ==================== THEME & NAVIGATION ====================
+    function applyTheme() {
+      if (state.theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`view-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      // Desktop nav styles
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm tab-transition'
+          : 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white tab-transition';
+      });
+
+      // Mobile nav styles
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'mobile-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50'
+          : 'mobile-nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-500 dark:text-slate-400';
+      });
+
+      if (tabName === 'dashboard') renderDashboard();
+      if (tabName === 'log') {
+        populateVehicleSelects();
+        renderPresetChips();
+        updateLiveRatePreview();
+      }
+      if (tabName === 'trips') {
+        populateVehicleSelects();
+        renderTripLog();
+      }
+      if (tabName === 'settings') renderSettings();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== DASHBOARD RENDERING ====================
+    function renderDashboard() {
+      populateVehicleSelects();
+      const yearFilter = document.getElementById('dash-year-filter').value;
+      const vehFilter = document.getElementById('dash-vehicle-filter').value;
+
+      const filtered = state.trips.filter(t => {
+        const yMatch = yearFilter === 'all' || t.date.startsWith(yearFilter);
+        const vMatch = vehFilter === 'all' || t.vehicleId === vehFilter;
+        return yMatch && vMatch;
+      });
+
+      let totalDeduction = 0;
+      let businessMiles = 0;
+      let totalLoggedMiles = 0;
+      let h1Miles = 0, h1Ded = 0, h1Count = 0;
+      let h2Miles = 0, h2Ded = 0, h2Count = 0;
+
+      const monthlyData = Array.from({ length: 12 }, (_, i) => ({
+        month: i,
+        deduction: 0,
+        miles: 0
+      }));
+
+      filtered.forEach(t => {
+        const calc = computeTripDeduction(t);
+        const m = Number(t.miles) || 0;
+        totalLoggedMiles += m;
+        totalDeduction += calc.deduction;
+        if (t.category === 'Business') businessMiles += m;
+
+        const [yStr, mStr] = t.date.split('-');
+        const monthIdx = parseInt(mStr, 10) - 1;
+        if (monthIdx >= 0 && monthIdx < 12 && t.category !== 'Personal') {
+          monthlyData[monthIdx].deduction += calc.deduction;
+          monthlyData[monthIdx].miles += m;
+        }
+
+        if (yStr === '2026' && t.category !== 'Personal') {
+          if (monthIdx < 6) {
+            h1Miles += m;
+            h1Ded += calc.deduction;
+            h1Count++;
+          } else {
+            h2Miles += m;
+            h2Ded += calc.deduction;
+            h2Count++;
+          }
+        }
+      });
+
+      // Business Use % calculation (use vehicle YTD odometer if single vehicle selected & has YTD miles > logged)
+      let denominatorMiles = totalLoggedMiles;
+      let pctSubText = 'Based on logged trips';
+      if (vehFilter !== 'all') {
+        const v = state.vehicles.find(x => x.id === vehFilter);
+        if (v && v.currentOdometer > v.startYearOdometer) {
+          const ytd = v.currentOdometer - v.startYearOdometer;
+          if (ytd >= totalLoggedMiles) {
+            denominatorMiles = ytd;
+            pctSubText = `Of ${formatMiles(ytd)} YTD odometer mi`;
+          }
+        }
+      }
+      const bizPct = denominatorMiles > 0 ? Math.min(100, (businessMiles / denominatorMiles) * 100) : 0;
+
+      document.getElementById('kpi-deduction').textContent = formatCurrency(totalDeduction);
+      document.getElementById('kpi-business-miles').textContent = formatMiles(businessMiles);
+      document.getElementById('kpi-total-miles-sub').textContent = `of ${formatMiles(totalLoggedMiles)} total logged miles`;
+      document.getElementById('kpi-business-pct').textContent = `${bizPct.toFixed(1)}%`;
+      document.getElementById('kpi-business-pct-sub').textContent = pctSubText;
+      document.getElementById('kpi-trips').textContent = filtered.length.toLocaleString();
+
+      // 2026 Split-Year Card visibility & values
+      const splitCard = document.getElementById('split-year-card');
+      if (yearFilter === '2026' || yearFilter === 'all') {
+        splitCard.classList.remove('hidden');
+        const total2026Ded = h1Ded + h2Ded;
+        const h1Pct = total2026Ded > 0 ? (h1Ded / total2026Ded) * 100 : 0;
+        const h2Pct = total2026Ded > 0 ? (h2Ded / total2026Ded) * 100 : 0;
+
+        document.getElementById('h1-deduction').textContent = formatCurrency(h1Ded);
+        document.getElementById('h1-miles').textContent = `${formatMiles(h1Miles)} deductible miles`;
+        document.getElementById('h1-trips').textContent = `${h1Count} trips`;
+        document.getElementById('h1-bar').style.width = `${h1Pct}%`;
+
+        document.getElementById('h2-deduction').textContent = formatCurrency(h2Ded);
+        document.getElementById('h2-miles').textContent = `${formatMiles(h2Miles)} deductible miles`;
+        document.getElementById('h2-trips').textContent = `${h2Count} trips`;
+        document.getElementById('h2-bar').style.width = `${h2Pct}%`;
+      } else {
+        splitCard.classList.add('hidden');
+      }
+
+      renderMonthlyChart(monthlyData);
+      renderRecentTrips(filtered);
+    }
+
+    function renderMonthlyChart(monthlyData) {
+      const container = document.getElementById('monthly-chart-container');
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const maxVal = Math.max(...monthlyData.map(d => d.deduction), 10);
+
+      const width = 620;
+      const height = 210;
+      const padBottom = 28;
+      const padTop = 24;
+      const chartH = height - padBottom - padTop;
+      const barW = 30;
+      const gap = (width - 20) / 12;
+
+      let barsSVG = '';
+      monthlyData.forEach((d, i) => {
+        const barH = Math.max(4, (d.deduction / maxVal) * chartH);
+        const x = 14 + i * gap + (gap - barW) / 2;
+        const y = padTop + (chartH - barH);
+        const fill = i < 6 ? '#6366f1' : '#10b981';
+        const valLabel = d.deduction > 0 ? `$${Math.round(d.deduction)}` : '';
+
+        barsSVG += `
+          <g class="group cursor-pointer">
+            <title>${months[i]}: ${formatCurrency(d.deduction)} (${formatMiles(d.miles)} mi)</title>
+            <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="6" fill="${fill}" opacity="${d.deduction > 0 ? '0.9' : '0.18'}" class="transition-all duration-300 group-hover:opacity-100" />
+            ${valLabel ? `<text x="${x + barW / 2}" y="${y - 6}" text-anchor="middle" class="fill-slate-600 dark:fill-slate-300 text-[10px] font-semibold">${valLabel}</text>` : ''}
+            <text x="${x + barW / 2}" y="${height - 8}" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[11px] font-medium">${months[i]}</text>
+          </g>
+        `;
+      });
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto min-w-[460px]">
+          <line x1="10" y1="${padTop + chartH}" x2="${width - 10}" y2="${padTop + chartH}" class="stroke-slate-200 dark:stroke-slate-800" stroke-width="1" />
+          ${barsSVG}
+        </svg>
+      `;
+    }
+
+    function renderRecentTrips(filteredTrips) {
+      const container = document.getElementById('dash-recent-trips');
+      const sorted = [...filteredTrips].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+
+      if (sorted.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 space-y-3">
+            <p class="text-sm text-slate-500 dark:text-slate-400">No trips logged for this filter yet.</p>
+            <button onclick="loadSampleTrips()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 transition">Load Sample 2026 Trips</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = sorted.map(t => {
+        const calc = computeTripDeduction(t);
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold truncate">${escapeHTML(t.from)} → ${escapeHTML(t.to)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${t.date} • ${formatMiles(t.miles)} mi</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400">${formatCurrency(calc.deduction)}</p>
+              <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${calc.badgeClass}">${calc.period}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== QUICK TRIP ENTRY & GPS ====================
+    function setDistanceMode(mode) {
+      currentDistanceMode = mode;
+      const directBtn = document.getElementById('mode-btn-direct');
+      const odoBtn = document.getElementById('mode-btn-odometer');
+      const directPanel = document.getElementById('distance-direct-panel');
+      const odoPanel = document.getElementById('distance-odometer-panel');
+
+      if (mode === 'direct') {
+        directBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+        odoBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition';
+        directPanel.classList.remove('hidden');
+        odoPanel.classList.add('hidden');
+      } else {
+        odoBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+        directBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 transition';
+        odoPanel.classList.remove('hidden');
+        directPanel.classList.add('hidden');
+        autoFillStartOdometer();
+      }
+      updateLiveRatePreview();
+    }
+
+    function autoFillStartOdometer() {
+      if (document.getElementById('trip-id').value) return; // Don't overwrite when editing
+      const vehId = document.getElementById('trip-vehicle').value;
+      const startInput = document.getElementById('trip-start-odo');
+      const vehTrips = state.trips
+        .filter(t => t.vehicleId === vehId && t.endOdo)
+        .sort((a, b) => Number(b.endOdo) - Number(a.endOdo));
+
+      if (vehTrips.length > 0) {
+        startInput.value = vehTrips[0].endOdo;
+      } else {
+        const veh = state.vehicles.find(v => v.id === vehId);
+        if (veh && veh.currentOdometer) startInput.value = veh.currentOdometer;
+      }
+      updateLiveRatePreview();
+    }
+
+    function getFormComputedMiles() {
+      if (currentDistanceMode === 'direct') {
+        const base = parseFloat(document.getElementById('trip-miles').value) || 0;
+        const rt = document.getElementById('trip-roundtrip').checked;
+        return rt ? base * 2 : base;
+      } else {
+        const start = parseFloat(document.getElementById('trip-start-odo').value) || 0;
+        const end = parseFloat(document.getElementById('trip-end-odo').value) || 0;
+        const diff = end > start ? end - start : 0;
+        document.getElementById('odo-computed-miles').textContent = `${formatMiles(diff)} mi`;
+        return diff;
+      }
+    }
+
+    function updateLiveRatePreview() {
+      const dateStr = document.getElementById('trip-date').value || getTodayISO();
+      const category = document.getElementById('trip-category').value;
+      const miles = getFormComputedMiles();
+      const info = getRateInfo(dateStr, category);
+      const deduction = miles * info.rate;
+
+      document.getElementById('preview-rate-badge').textContent = info.badgeText;
+      document.getElementById('preview-calc-text').textContent = `${formatMiles(miles)} miles × $${info.rate.toFixed(3)}/mi`;
+      document.getElementById('preview-deduction-amount').textContent = formatCurrency(deduction);
+    }
+
+    function renderPresetChips() {
+      const container = document.getElementById('preset-chips-container');
+      if (state.presets.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400">No presets saved. Add some in Settings.</span>`;
+        return;
+      }
+      container.innerHTML = state.presets.map(p => `
+        <button type="button" onclick="applyPreset('${p.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 border border-slate-200/80 dark:border-slate-700 transition">
+          ⚡ ${escapeHTML(p.label)} (${p.defaultMiles} mi)
+        </button>
+      `).join('');
+    }
+
+    function applyPreset(id) {
+      const p = state.presets.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('trip-category').value = p.category || 'Business';
+      document.getElementById('trip-from').value = p.from;
+      document.getElementById('trip-to').value = p.to;
+      document.getElementById('trip-purpose').value = p.purpose;
+      setDistanceMode('direct');
+      document.getElementById('trip-miles').value = p.defaultMiles;
+      document.getElementById('trip-roundtrip').checked = false;
+      updateLiveRatePreview();
+      showToast(`Applied "${p.label}" preset`);
+    }
+
+    function handleTripSubmit(e) {
+      e.preventDefault();
+      const miles = getFormComputedMiles();
+      if (miles <= 0) {
+        showToast('Please enter a valid distance greater than 0 miles.', 'error');
+        return;
+      }
+
+      const id = document.getElementById('trip-id').value || `trip-${Date.now()}`;
+      const vehicleId = document.getElementById('trip-vehicle').value;
+      const startOdo = currentDistanceMode === 'odometer' ? parseFloat(document.getElementById('trip-start-odo').value) : null;
+      const endOdo = currentDistanceMode === 'odometer' ? parseFloat(document.getElementById('trip-end-odo').value) : null;
+
+      const tripObj = {
+        id,
+        date: document.getElementById('trip-date').value,
+        vehicleId,
+        category: document.getElementById('trip-category').value,
+        from: document.getElementById('trip-from').value.trim(),
+        to: document.getElementById('trip-to').value.trim(),
+        purpose: document.getElementById('trip-purpose').value.trim(),
+        mode: currentDistanceMode,
+        startOdo,
+        endOdo,
+        miles: Math.round(miles * 100) / 100,
+        isRoundTrip: currentDistanceMode === 'direct' ? document.getElementById('trip-roundtrip').checked : false
+      };
+
+      const existingIdx = state.trips.findIndex(t => t.id === id);
+      if (existingIdx >= 0) {
+        state.trips[existingIdx] = tripObj;
+        showToast('Trip updated successfully');
+      } else {
+        state.trips.unshift(tripObj);
+        showToast('Trip saved to tax log');
+      }
+
+      // Update vehicle current odometer if endOdo is higher
+      if (endOdo) {
+        const veh = state.vehicles.find(v => v.id === vehicleId);
+        if (veh && endOdo > (veh.currentOdometer || 0)) {
+          veh.currentOdometer = endOdo;
+        }
+      }
+
+      saveState();
+      resetTripForm();
+      switchTab('trips');
+    }
+
+    function resetTripForm() {
+      document.getElementById('trip-form').reset();
+      document.getElementById('trip-id').value = '';
+      document.getElementById('trip-date').value = getTodayISO();
+      document.getElementById('form-heading').textContent = 'Log a Trip';
+      document.getElementById('trip-submit-btn').textContent = 'Save Trip';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+      setDistanceMode('direct');
+      updateLiveRatePreview();
+    }
+
+    function editTrip(id) {
+      const t = state.trips.find(x => x.id === id);
+      if (!t) return;
+      switchTab('log');
+      document.getElementById('trip-id').value = t.id;
+      document.getElementById('trip-date').value = t.date;
+      document.getElementById('trip-vehicle').value = t.vehicleId;
+      document.getElementById('trip-category').value = t.category;
+      document.getElementById('trip-from').value = t.from;
+      document.getElementById('trip-to').value = t.to;
+      document.getElementById('trip-purpose').value = t.purpose;
+
+      if (t.mode === 'odometer' && t.startOdo != null && t.endOdo != null) {
+        setDistanceMode('odometer');
+        document.getElementById('trip-start-odo').value = t.startOdo;
+        document.getElementById('trip-end-odo').value = t.endOdo;
+      } else {
+        setDistanceMode('direct');
+        document.getElementById('trip-roundtrip').checked = !!t.isRoundTrip;
+        document.getElementById('trip-miles').value = t.isRoundTrip ? (t.miles / 2) : t.miles;
+      }
+
+      document.getElementById('form-heading').textContent = 'Edit Trip';
+      document.getElementById('trip-submit-btn').textContent = 'Update Trip';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      updateLiveRatePreview();
+    }
+
+    // ==================== LIVE GPS TRACKER (HAVERSINE) ====================
+    function haversineMiles(lat1, lon1, lat2, lon2) {
+      const R = 3958.7613; // Earth radius in miles
+      const toRad = deg => deg * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function toggleGPSTracking() {
+      const errBox = document.getElementById('gps-error-box');
+      errBox.classList.add('hidden');
+
+      if (gpsWatchId !== null) {
+        // Stop GPS and populate form
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+        clearInterval(gpsTimerInterval);
+
+        const recorded = Math.max(0.1, Math.round(gpsTotalMiles * 10) / 10);
+        setDistanceMode('direct');
+        document.getElementById('trip-miles').value = recorded;
+        document.getElementById('trip-roundtrip').checked = false;
+        updateLiveRatePreview();
+
+        document.getElementById('gps-toggle-btn').textContent = 'Start GPS Trip';
+        document.getElementById('gps-toggle-btn').className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white transition whitespace-nowrap';
+        document.getElementById('gps-indicator').classList.remove('gps-pulse', 'bg-rose-100', 'text-rose-600');
+        document.getElementById('gps-status-text').textContent = `Trip stopped. Populated ${recorded.toFixed(1)} miles into form.`;
+        showToast(`GPS trip recorded: ${recorded.toFixed(1)} miles`);
+        return;
+      }
+
+      if (!('geolocation' in navigator)) {
+        errBox.textContent = 'Geolocation is not supported by your browser.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      gpsLastPos = null;
+      gpsTotalMiles = 0;
+      gpsStartTime = Date.now();
+
+      document.getElementById('gps-live-stats').classList.remove('hidden');
+      document.getElementById('gps-miles-display').textContent = '0.00 mi';
+      document.getElementById('gps-timer-display').textContent = '00:00';
+      document.getElementById('gps-toggle-btn').textContent = 'Stop & Fill';
+      document.getElementById('gps-toggle-btn').className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition whitespace-nowrap';
+      document.getElementById('gps-indicator').classList.add('gps-pulse', 'bg-rose-100', 'text-rose-600');
+      document.getElementById('gps-status-text').textContent = 'Tracking live GPS coordinates...';
+
+      gpsTimerInterval = setInterval(() => {
+        const secs = Math.floor((Date.now() - gpsStartTime) / 1000);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        document.getElementById('gps-timer-display').textContent = `${mm}:${ss}`;
+      }, 1000);
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        pos => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          if (gpsLastPos) {
+            const delta = haversineMiles(gpsLastPos.latitude, gpsLastPos.longitude, latitude, longitude);
+            // Filter out tiny GPS jitter (< 0.01 mi)
+            if (delta >= 0.01) {
+              gpsTotalMiles += delta;
+              gpsLastPos = { latitude, longitude };
+            }
+          } else {
+            gpsLastPos = { latitude, longitude };
+          }
+          document.getElementById('gps-miles-display').textContent = `${gpsTotalMiles.toFixed(2)} mi`;
+          document.getElementById('gps-status-text').textContent = `GPS active (±${Math.round(accuracy)}m accuracy)`;
+        },
+        err => {
+          navigator.geolocation.clearWatch(gpsWatchId);
+          gpsWatchId = null;
+          clearInterval(gpsTimerInterval);
+          document.getElementById('gps-toggle-btn').textContent = 'Start GPS Trip';
+          document.getElementById('gps-toggle-btn').className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white transition whitespace-nowrap';
+          document.getElementById('gps-indicator').classList.remove('gps-pulse', 'bg-rose-100', 'text-rose-600');
+          errBox.textContent = err.code === 1
+            ? 'Location permission denied. Please allow location access in your browser settings to use live GPS tracking.'
+            : `GPS Error: ${err.message}`;
+          errBox.classList.remove('hidden');
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    // ==================== TRIP LOG TABLE ====================
+    function getFilteredTripsForLog() {
+      const q = (document.getElementById('filter-search').value || '').toLowerCase();
+      const cat = document.getElementById('filter-category').value;
+      const period = document.getElementById('filter-period').value;
+      const veh = document.getElementById('filter-vehicle').value;
+
+      return state.trips.filter(t => {
+        if (cat !== 'all' && t.category !== cat) return false;
+        if (veh !== 'all' && t.vehicleId !== veh) return false;
+
+        if (period !== 'all') {
+          const [y, mStr] = t.date.split('-');
+          const m = parseInt(mStr, 10);
+          if (period === '2026-H1' && !(y === '2026' && m <= 6)) return false;
+          if (period === '2026-H2' && !(y === '2026' && m >= 7)) return false;
+          if (period === 'Q1' && !(m >= 1 && m <= 3)) return false;
+          if (period === 'Q2' && !(m >= 4 && m <= 6)) return false;
+          if (period === 'Q3' && !(m >= 7 && m <= 9)) return false;
+          if (period === 'Q4' && !(m >= 10 && m <= 12)) return false;
+        }
+
+        if (q) {
+          const hay = `${t.date} ${t.from} ${t.to} ${t.purpose} ${t.category} ${getVehicleName(t.vehicleId)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function renderTripLog() {
+      const container = document.getElementById('trips-table-container');
+      const trips = getFilteredTripsForLog();
+
+      if (trips.length === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            </div>
+            <h3 class="text-base font-bold">No trips found</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">Log your first trip or load sample 2026 trips to preview the split-year IRS calculations.</p>
+            <div class="flex justify-center gap-2 pt-2">
+              <button onclick="switchTab('log')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Log a Trip</button>
+              <button onclick="loadSampleTrips()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">Load Sample Trips</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const rows = trips.map(t => {
+        const calc = computeTripDeduction(t);
+        const odoNote = (t.startOdo != null && t.endOdo != null)
+          ? `<span class="block text-[11px] text-slate-400">Odo: ${t.startOdo} → ${t.endOdo}</span>`
+          : '';
+        return `
+          <tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3.5 text-xs font-semibold whitespace-nowrap">${t.date}</td>
+            <td class="px-4 py-3.5">
+              <p class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHTML(t.from)} <span class="text-slate-400">→</span> ${escapeHTML(t.to)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHTML(t.purpose)}</p>
+            </td>
+            <td class="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              <span class="block font-medium">${escapeHTML(t.category)}</span>
+              <span class="text-[11px] text-slate-400">${escapeHTML(getVehicleName(t.vehicleId))}</span>
+            </td>
+            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+              <span class="text-sm font-bold">${formatMiles(t.miles)} mi</span>
+              ${odoNote}
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${calc.badgeClass}">${calc.badgeText}</span>
+            </td>
+            <td class="px-4 py-3.5 text-right text-sm font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${formatCurrency(calc.deduction)}</td>
+            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+              <button onclick="editTrip('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition" title="Edit">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button onclick="confirmDeleteTrip('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="Delete">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Route &amp; Purpose</th>
+              <th class="px-4 py-3">Category / Vehicle</th>
+              <th class="px-4 py-3 text-right">Miles</th>
+              <th class="px-4 py-3">IRS Rate</th>
+              <th class="px-4 py-3 text-right">Deduction</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function confirmDeleteTrip(id) {
+      openModal('Delete Trip', 'Are you sure you want to permanently delete this trip?', () => {
+        state.trips = state.trips.filter(t => t.id !== id);
+        saveState();
+        renderTripLog();
+        renderDashboard();
+        showToast('Trip deleted');
+      });
+    }
+
+    function confirmClearAllTrips() {
+      if (state.trips.length === 0) return;
+      openModal('Clear All Trips', 'This will permanently delete all logged trips. Consider exporting a JSON backup first.', () => {
+        state.trips = [];
+        saveState();
+        renderTripLog();
+        renderDashboard();
+        showToast('All trips cleared');
+      });
+    }
+
+    function loadSampleTrips() {
+      const vehId = state.vehicles[0]?.id || 'veh-default';
+      const samples = [
+        { id: 'smp-1', date: '2026-02-14', vehicleId: vehId, category: 'Business', from: 'Home Office', to: 'Downtown Client HQ', purpose: 'Q1 strategy presentation', mode: 'odometer', startOdo: 24100, endOdo: 24142.5, miles: 42.5, isRoundTrip: false },
+        { id: 'smp-2', date: '2026-04-08', vehicleId: vehId, category: 'Business', from: 'Home Office', to: 'Office Depot', purpose: 'Printer toner & shipping boxes', mode: 'direct', startOdo: null, endOdo: null, miles: 16.8, isRoundTrip: true },
+        { id: 'smp-3', date: '2026-05-22', vehicleId: vehId, category: 'Medical/Moving', from: 'Home', to: 'Regional Medical Center', purpose: 'Specialist medical appointment', mode: 'direct', startOdo: null, endOdo: null, miles: 28.0, isRoundTrip: true },
+        { id: 'smp-4', date: '2026-07-19', vehicleId: vehId, category: 'Business', from: 'Home Office', to: 'Tech Conference Center', purpose: 'Annual industry summit & networking', mode: 'odometer', startOdo: 24510, endOdo: 24604, miles: 94.0, isRoundTrip: false },
+        { id: 'smp-5', date: '2026-09-10', vehicleId: vehId, category: 'Charity', from: 'Home', to: 'Community Food Bank', purpose: 'Volunteer supply delivery', mode: 'direct', startOdo: null, endOdo: null, miles: 14.2, isRoundTrip: true },
+        { id: 'smp-6', date: '2026-11-04', vehicleId: vehId, category: 'Business', from: 'Home Office', to: 'CPA Tax Office', purpose: 'Year-end tax planning consultation', mode: 'direct', startOdo: null, endOdo: null, miles: 31.6, isRoundTrip: true }
+      ];
+
+      // Avoid duplicates if clicked twice
+      const existingIds = new Set(state.trips.map(t => t.id));
+      const toAdd = samples.filter(s => !existingIds.has(s.id));
+      state.trips = [...toAdd, ...state.trips];
+      if (state.vehicles[0] && state.vehicles[0].currentOdometer < 24604) {
+        state.vehicles[0].currentOdometer = 24604;
+      }
+      saveState();
+      renderDashboard();
+      renderTripLog();
+      showToast('Loaded 2026 H1 & H2 sample trips');
+    }
+
+    // ==================== VEHICLES & SETTINGS ====================
+    function populateVehicleSelects() {
+      const selects = ['dash-vehicle-filter', 'trip-vehicle', 'filter-vehicle'];
+      selects.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        const includeAll = id !== 'trip-vehicle';
+        el.innerHTML = (includeAll ? '<option value="all">All Vehicles</option>' : '') +
+          state.vehicles.map(v => `<option value="${v.id}">${escapeHTML(v.name)} (${escapeHTML(v.model)})</option>`).join('');
+        if (prev && [...el.options].some(o => o.value === prev)) {
+          el.value = prev;
+        }
+      });
+    }
+
+    function renderSettings() {
+      // Vehicles list
+      const vList = document.getElementById('vehicles-list');
+      vList.innerHTML = state.vehicles.map(v => {
+        const ytd = Math.max(0, (Number(v.currentOdometer) || 0) - (Number(v.startYearOdometer) || 0));
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-bold">${escapeHTML(v.name)} <span class="font-normal text-slate-500">• ${escapeHTML(v.model)}</span></p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Start: ${Number(v.startYearOdometer).toLocaleString()} mi • Current: ${Number(v.currentOdometer).toLocaleString()} mi • <strong class="text-indigo-600 dark:text-indigo-400">YTD: ${formatMiles(ytd)} mi</strong></p>
+            </div>
+            ${state.vehicles.length > 1 ? `
+              <button onclick="deleteVehicle('${v.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="Remove Vehicle">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // 2027 Rates
+      document.getElementById('rate-2027-biz').value = state.rates2027.business;
+      document.getElementById('rate-2027-med').value = state.rates2027.medical;
+      document.getElementById('rate-2027-char').value = state.rates2027.charity;
+
+      // Presets list
+      const pList = document.getElementById('settings-presets-list');
+      pList.innerHTML = state.presets.map(p => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 text-xs">
+          <div>
+            <span class="font-bold">${escapeHTML(p.label)}</span>
+            <span class="text-slate-500 dark:text-slate-400"> (${p.defaultMiles} mi • ${escapeHTML(p.from)} → ${escapeHTML(p.to)})</span>
+          </div>
+          <button onclick="deletePreset('${p.id}')" class="text-rose-500 hover:underline font-semibold ml-2">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    function handleVehicleSubmit(e) {
+      e.preventDefault();
+      const newVeh = {
+        id: `veh-${Date.now()}`,
+        name: document.getElementById('veh-name').value.trim(),
+        model: document.getElementById('veh-model').value.trim(),
+        startYearOdometer: parseFloat(document.getElementById('veh-start-odo').value) || 0,
+        currentOdometer: parseFloat(document.getElementById('veh-curr-odo').value) || 0
+      };
+      state.vehicles.push(newVeh);
+      saveState();
+      e.target.reset();
+      populateVehicleSelects();
+      renderSettings();
+      showToast(`Added vehicle "${newVeh.name}"`);
+    }
+
+    function deleteVehicle(id) {
+      if (state.vehicles.length <= 1) return;
+      state.vehicles = state.vehicles.filter(v => v.id !== id);
+      saveState();
+      populateVehicleSelects();
+      renderSettings();
+      showToast('Vehicle removed');
+    }
+
+    function save2027Rates() {
+      state.rates2027 = {
+        business: parseFloat(document.getElementById('rate-2027-biz').value) || 0.760,
+        medical: parseFloat(document.getElementById('rate-2027-med').value) || 0.235,
+        charity: parseFloat(document.getElementById('rate-2027-char').value) || 0.140,
+        personal: 0
+      };
+      saveState();
+      showToast('2027+ IRS rates updated');
+    }
+
+    function handleAddPreset(e) {
+      e.preventDefault();
+      state.presets.push({
+        id: `pre-${Date.now()}`,
+        label: document.getElementById('preset-label').value.trim(),
+        category: 'Business',
+        from: document.getElementById('preset-from').value.trim(),
+        to: document.getElementById('preset-to').value.trim(),
+        purpose: document.getElementById('preset-purpose').value.trim(),
+        defaultMiles: parseFloat(document.getElementById('preset-miles').value) || 1
+      });
+      saveState();
+      e.target.reset();
+      renderSettings();
+      renderPresetChips();
+      showToast('Preset route added');
+    }
+
+    function deletePreset(id) {
+      state.presets = state.presets.filter(p => p.id !== id);
+      saveState();
+      renderSettings();
+      renderPresetChips();
+      showToast('Preset removed');
+    }
+
+    // ==================== EXPORTS: CSV, PRINT/PDF, JSON ====================
+    function exportCSV() {
+      if (state.trips.length === 0) {
+        showToast('No trips to export', 'error');
+        return;
+      }
+      const headers = ['Date', 'Vehicle', 'Category', 'From', 'To', 'Purpose', 'Start Odometer', 'End Odometer', 'Miles', 'Rate', 'Deduction'];
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+      const rows = [...state.trips]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(t => {
+          const calc = computeTripDeduction(t);
+          return [
+            t.date,
+            getVehicleName(t.vehicleId),
+            t.category,
+            t.from,
+            t.to,
+            t.purpose,
+            t.startOdo ?? '',
+            t.endOdo ?? '',
+            t.miles.toFixed(2),
+            calc.rate.toFixed(3),
+            calc.deduction.toFixed(2)
+          ].map(esc).join(',');
+        });
+
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `IRS_Mileage_Log_${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported successfully');
+    }
+
+    function printTaxReport() {
+      const year = document.getElementById('dash-year-filter').value;
+      const trips = [...state.trips]
+        .filter(t => year === 'all' || t.date.startsWith(year))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      let totalDed = 0, totalMiles = 0, bizMiles = 0;
+      let h1Miles = 0, h1Ded = 0, h2Miles = 0, h2Ded = 0;
+
+      const tripRows = trips.map(t => {
+        const calc = computeTripDeduction(t);
+        totalDed += calc.deduction;
+        totalMiles += Number(t.miles);
+        if (t.category === 'Business') bizMiles += Number(t.miles);
+        const [y, m] = t.date.split('-');
+        if (y === '2026' && t.category !== 'Personal') {
+          if (parseInt(m, 10) <= 6) { h1Miles += Number(t.miles); h1Ded += calc.deduction; }
+          else { h2Miles += Number(t.miles); h2Ded += calc.deduction; }
+        }
+        return `
+          <tr class="border-b border-slate-200">
+            <td class="py-1.5 pr-2">${t.date}</td>
+            <td class="py-1.5 pr-2">${escapeHTML(getVehicleName(t.vehicleId))}</td>
+            <td class="py-1.5 pr-2">${escapeHTML(t.category)}</td>
+            <td class="py-1.5 pr-2">${escapeHTML(t.from)} → ${escapeHTML(t.to)}</td>
+            <td class="py-1.5 pr-2">${escapeHTML(t.purpose)}</td>
+            <td class="py-1.5 pr-2 text-right">${formatMiles(t.miles)}</td>
+            <td class="py-1.5 pr-2 text-right">$${calc.rate.toFixed(3)}</td>
+            <td class="py-1.5 text-right font-semibold">${formatCurrency(calc.deduction)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const vehRows = state.vehicles.map(v => `
+        <tr class="border-b border-slate-200">
+          <td class="py-1.5">${escapeHTML(v.name)} (${escapeHTML(v.model)})</td>
+          <td class="py-1.5 text-right">${Number(v.startYearOdometer).toLocaleString()} mi</td>
+          <td class="py-1.5 text-right">${Number(v.currentOdometer).toLocaleString()} mi</td>
+          <td class="py-1.5 text-right font-semibold">${formatMiles(Math.max(0, v.currentOdometer - v.startYearOdometer))} mi</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('print-report').innerHTML = `
+        <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-end">
+          <div>
+            <h1 class="text-2xl font-bold">IRS Mileage Tax Deduction Report</h1>
+            <p class="text-xs text-slate-600">Tax Period: ${year === 'all' ? 'All Time' : year} • Generated on ${getTodayISO()}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-slate-500">Total Estimated Deduction</p>
+            <p class="text-2xl font-extrabold">${formatCurrency(totalDed)}</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 mb-5 p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <div><span class="text-xs text-slate-500 block">Total Logged Miles</span><strong class="text-base">${formatMiles(totalMiles)} mi</strong></div>
+          <div><span class="text-xs text-slate-500 block">Business Miles</span><strong class="text-base">${formatMiles(bizMiles)} mi</strong></div>
+          <div><span class="text-xs text-slate-500 block">Total Trips</span><strong class="text-base">${trips.length}</strong></div>
+        </div>
+
+        ${(year === '2026' || year === 'all') ? `
+          <div class="mb-5 p-3 border border-slate-300 rounded-lg">
+            <h2 class="text-xs font-bold uppercase tracking-wider mb-2">2026 Split-Year IRS Rate Breakdown</h2>
+            <div class="grid grid-cols-2 gap-4 text-xs">
+              <div><strong>H1 (Jan 1 – Jun 30, 2026):</strong> ${formatMiles(h1Miles)} deductible mi • <strong>${formatCurrency(h1Ded)}</strong></div>
+              <div><strong>H2 (Jul 1 – Dec 31, 2026):</strong> ${formatMiles(h2Miles)} deductible mi • <strong>${formatCurrency(h2Ded)}</strong></div>
+            </div>
+          </div>
+        ` : ''}
+
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2">Vehicle Annual Odometer Summary</h2>
+        <table class="w-full text-left text-xs mb-6">
+          <thead><tr class="border-b border-slate-400">
+            <th class="py-1">Vehicle</th><th class="py-1 text-right">Start Odometer</th><th class="py-1 text-right">Current Odometer</th><th class="py-1 text-right">YTD Miles</th>
+          </tr></thead>
+          <tbody>${vehRows}</tbody>
+        </table>
+
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2">Itemized Trip Log</h2>
+        <table class="w-full text-left text-xs">
+          <thead><tr class="border-b border-slate-400">
+            <th class="py-1">Date</th><th class="py-1">Vehicle</th><th class="py-1">Category</th><th class="py-1">Route</th><th class="py-1">Purpose</th><th class="py-1 text-right">Miles</th><th class="py-1 text-right">Rate</th><th class="py-1 text-right">Deduction</th>
+          </tr></thead>
+          <tbody>${tripRows || '<tr><td colspan="8" class="py-4 text-center text-slate-500">No trips recorded for this period.</td></tr>'}</tbody>
+        </table>
+      `;
+
+      window.print();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MileTrack_Backup_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup downloaded');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.trips) || !Array.isArray(parsed.vehicles)) {
+            throw new Error('Invalid backup format');
+          }
+          state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+          saveState();
+          applyTheme();
+          populateVehicleSelects();
+          renderDashboard();
+          renderSettings();
+          showToast('Backup restored successfully');
+        } catch (err) {
+          showToast('Failed to restore JSON backup', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // ==================== MODAL & TOAST HELPERS ====================
+    function openModal(title, message, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      const btn = document.getElementById('modal-confirm-btn');
+      btn.onclick = () => {
+        closeModal();
+        onConfirm();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 dark:bg-indigo-600 text-white';
+      el.className = `px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg ${bg} transition-all duration-300 translate-y-2 opacity-0`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      document.getElementById('trip-date').value = getTodayISO();
+      populateVehicleSelects();
+      setDistanceMode('direct');
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
